@@ -70,6 +70,18 @@ function ParticlePortrait({ theme }: { theme: "light" | "dark" }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mouseRef = useRef<[number, number]>([-2000, -2000]);
   const hoverRef = useRef(false);
+  const particleOriginsRef = useRef<Float32Array | null>(null);
+  const targetBoundsRef = useRef<{
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  }>({
+    minX: 110,
+    maxX: 450,
+    minY: 220,
+    maxY: 420,
+  });
 
   const targetThemeRef = useRef(theme === "dark" ? 1.0 : 0.0);
 
@@ -330,6 +342,8 @@ function ParticlePortrait({ theme }: { theme: "light" | "dark" }) {
         }
       }
 
+      particleOriginsRef.current = new Float32Array(origins);
+
       const textCanvas = document.createElement("canvas");
       textCanvas.width = width;
       textCanvas.height = height;
@@ -378,16 +392,36 @@ function ParticlePortrait({ theme }: { theme: "light" | "dark" }) {
       const keep: number[] = [];
       const particleCount = origins.length / 2;
 
+      let tMinX = Infinity;
+      let tMaxX = -Infinity;
+      let tMinY = Infinity;
+      let tMaxY = -Infinity;
+
       for (let i = 0; i < particleCount; i++) {
         if (i < textPoints.length) {
-          targets.push(textPoints[i][0], textPoints[i][1]);
+          const tx = textPoints[i][0];
+          const ty = textPoints[i][1];
+          targets.push(tx, ty);
           keep.push(1.0);
+          if (tx < tMinX) tMinX = tx;
+          if (tx > tMaxX) tMaxX = tx;
+          if (ty < tMinY) tMinY = ty;
+          if (ty > tMaxY) tMaxY = ty;
         } else {
           const angle = Math.random() * Math.PI * 2;
           const dist = 120 + Math.random() * 140;
           targets.push(cx + Math.cos(angle) * dist, cy + Math.sin(angle) * dist);
           keep.push(0.0);
         }
+      }
+
+      if (Number.isFinite(tMinX)) {
+        targetBoundsRef.current = {
+          minX: tMinX - 28,
+          maxX: tMaxX + 28,
+          minY: tMinY - 28,
+          maxY: tMaxY + 28,
+        };
       }
 
       const distsNorm = rawDists.map((d) => d / maxDist);
@@ -490,21 +524,45 @@ function ParticlePortrait({ theme }: { theme: "light" | "dark" }) {
     };
   }, []);
 
+  const HIT_RADIUS_SQ = 36 * 36;
+
+  const isOverParticle = (px: number, py: number) => {
+    const pts = particleOriginsRef.current;
+    if (!pts) return false;
+
+    for (let i = 0; i < pts.length; i += 2) {
+      const dx = pts[i] - px;
+      const dy = pts[i + 1] - py;
+      if (dx * dx + dy * dy <= HIT_RADIUS_SQ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const isInsideTextEnvelope = (px: number, py: number) => {
+    const { minX, maxX, minY, maxY } = targetBoundsRef.current;
+    return px >= minX && px <= maxX && py >= minY && py <= maxY;
+  };
+
   const move = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
+    const mx = ((e.clientX - r.left) / r.width) * 560;
+    const my = ((e.clientY - r.top) / r.height) * 640;
 
-    mouseRef.current = [
-      ((e.clientX - r.left) / r.width) * 560,
-      ((e.clientY - r.top) / r.height) * 640,
-    ];
+    mouseRef.current = [mx, my];
+
+    if (hoverRef.current) {
+      // Stay active while over particles or inside the morphed text envelope so it doesn't flicker
+      hoverRef.current = isOverParticle(mx, my) || isInsideTextEnvelope(mx, my);
+    } else {
+      hoverRef.current = isOverParticle(mx, my);
+    }
   };
 
   return (
     <canvas
       ref={canvasRef}
-      onMouseEnter={() => {
-        hoverRef.current = true;
-      }}
       onMouseLeave={() => {
         hoverRef.current = false;
         mouseRef.current = [-2000, -2000];
@@ -601,7 +659,7 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
         {/* ================= LEFT ================= */}
         <div className="hero-copy flex flex-col justify-center pt-4 md:pt-8">
           <motion.div style={{ y: titleY, scale: titleScale }}>
-            {/* I AM eyebrow */}
+            {/* I AM a eyebrow */}
             <div className="overflow-hidden mb-2 md:mb-2.5">
               <motion.p
                 initial={{ y: 18, opacity: 0 }}
@@ -611,7 +669,7 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
                   isDark ? "text-[#B8AFA0]" : "text-[var(--muted)]"
                 }`}
               >
-                I am
+                I am a
               </motion.p>
             </div>
 
