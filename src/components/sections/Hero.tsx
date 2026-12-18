@@ -580,7 +580,6 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
   const titleY = useTransform(scrollYProgress, [0, 0.2], [0, -80]);
   const titleScale = useTransform(scrollYProgress, [0, 0.2], [1, reduce ? 1 : 0.94]);
   const opacity = useTransform(scrollYProgress, [0.08, 0.24], [1, 0.15]);
-  const blur = useTransform(scrollYProgress, [0.08, 0.24], [0, reduce ? 0 : 12]);
   const mediaY = useTransform(scrollYProgress, [0, 0.22], [0, -90]);
   const mediaScale = useTransform(scrollYProgress, [0, 0.22], [1, reduce ? 1 : 0.96]);
 
@@ -635,10 +634,7 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
   return (
     <motion.section
       id="home"
-      style={{
-        opacity,
-        filter: useTransform(blur, (v) => `blur(${v}px)`),
-      }}
+      style={{ opacity }}
       className="hero-section relative h-[100svh] w-full overflow-hidden flex items-center justify-center select-none"
     >
       {/* Background orbs & grid */}
