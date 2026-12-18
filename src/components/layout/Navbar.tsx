@@ -70,8 +70,12 @@ export default function Navbar({
   setTheme: (v: Theme) => void;
 }) {
   const [workOpen, setWorkOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAskOpen, setIsAskOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isTabletViewport, setIsTabletViewport] = useState(false);
+  const [isNarrowTablet, setIsNarrowTablet] = useState(false);
+  const [isPhoneViewport, setIsPhoneViewport] = useState(false);
   const [isLogoHovered, setIsLogoHovered] = useState(false);
   const [hoveredLink, setHoveredLink] = useState<string | null>(null);
   const [isNavHovered, setIsNavHovered] = useState(false);
@@ -83,6 +87,31 @@ export default function Navbar({
   const mouseY = useMotionValue(50);
 
   const { scrollY } = useScroll();
+
+  useEffect(() => {
+    const tabletQuery = window.matchMedia("(min-width: 581px) and (max-width: 1024px)");
+    const narrowTabletQuery = window.matchMedia("(min-width: 581px) and (max-width: 900px)");
+    const phoneQuery = window.matchMedia("(max-width: 580px)");
+    const queries = [tabletQuery, narrowTabletQuery, phoneQuery];
+    const updateViewport = () => {
+      setIsTabletViewport(tabletQuery.matches);
+      setIsNarrowTablet(narrowTabletQuery.matches);
+      setIsPhoneViewport(phoneQuery.matches);
+      if (
+        !(
+          phoneQuery.matches ||
+          narrowTabletQuery.matches ||
+          (tabletQuery.matches && isAskOpen)
+        )
+      ) {
+        setIsMenuOpen(false);
+      }
+    };
+    updateViewport();
+    queries.forEach((query) => query.addEventListener("change", updateViewport));
+    return () =>
+      queries.forEach((query) => query.removeEventListener("change", updateViewport));
+  }, [isAskOpen]);
 
   useEffect(() => {
     return scrollY.on("change", (latest) => {
@@ -99,6 +128,15 @@ export default function Navbar({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [workOpen]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isMenuOpen]);
 
   useEffect(() => {
     if (!isAskOpen) return;
@@ -119,8 +157,14 @@ export default function Navbar({
   }, [isAskOpen]);
 
   const isDark = theme === "dark";
-  const isCompact = isScrolled || isAskOpen;
-  const activeSpring = isScrolled ? COMPACT_SPRING : SOFT_CLOSE_SPRING;
+  const isCompactWhileOpen = isAskOpen && isTabletViewport;
+  const isCompact =
+    isScrolled || isCompactWhileOpen || isPhoneViewport || isNarrowTablet;
+  const isNavCompact = isScrolled || isCompactWhileOpen;
+  const showHamburger =
+    isPhoneViewport || isNarrowTablet || (isTabletViewport && isAskOpen);
+  const activeSpring =
+    isNavCompact || showHamburger ? COMPACT_SPRING : SOFT_CLOSE_SPRING;
 
   const palette = useMemo(() => {
     const accent = isDark ? "#D9825E" : "#E2825D";
@@ -203,7 +247,8 @@ export default function Navbar({
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.75, delay: 0.05, ease: EASE_OUT }}
       style={{
-        right: isAskOpen ? "var(--ask-panel-width)" : "0px",
+        right: isAskOpen && !isPhoneViewport ? "var(--ask-panel-width)" : "0px",
+        zIndex: isMenuOpen ? 90 : undefined,
         transition: "right 0.42s cubic-bezier(0.16, 1, 0.3, 1)",
       }}
       className="fixed top-5 md:top-6 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none select-none"
@@ -212,26 +257,26 @@ export default function Navbar({
         ref={navRef}
         aria-label="Primary"
         animate={{
-          maxWidth: isScrolled ? 650 : 920,
-          paddingLeft: isScrolled ? 20 : 12,
-          paddingRight: isScrolled ? 8 : 12,
-          backgroundColor: isScrolled ? palette.navBgScrolled : "rgba(0,0,0,0)",
-          boxShadow: isScrolled ? palette.glassShadow : "0 0 0 0 rgba(0,0,0,0)",
+          maxWidth: isNavCompact ? 650 : 920,
+          paddingLeft: isNavCompact ? 20 : isPhoneViewport || isNarrowTablet ? 8 : 12,
+          paddingRight: isNavCompact || isPhoneViewport || isNarrowTablet ? 8 : 12,
+          backgroundColor: isNavCompact ? palette.navBgScrolled : "rgba(0,0,0,0)",
+          boxShadow: isNavCompact ? palette.glassShadow : "0 0 0 0 rgba(0,0,0,0)",
         }}
         transition={{
           ...activeSpring,
-          delay: isScrolled ? 0 : 0.06,
+          delay: isNavCompact ? 0 : 0.06,
           backgroundColor: {
-            duration: isScrolled ? 0.35 : 0.65,
+            duration: isNavCompact ? 0.35 : 0.65,
             ease: EASE_OUT,
           },
-          boxShadow: { duration: isScrolled ? 0.35 : 0.6, ease: EASE_OUT },
+          boxShadow: { duration: isNavCompact ? 0.35 : 0.6, ease: EASE_OUT },
         }}
         style={{
-          backdropFilter: isScrolled
+          backdropFilter: isNavCompact
             ? "blur(18px) saturate(145%)"
             : "blur(0px) saturate(100%)",
-          WebkitBackdropFilter: isScrolled
+          WebkitBackdropFilter: isNavCompact
             ? "blur(18px) saturate(145%)"
             : "blur(0px) saturate(100%)",
           willChange: "max-width, background-color",
@@ -249,7 +294,7 @@ export default function Navbar({
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-full transition-opacity duration-500"
-          style={{ opacity: isScrolled ? 1 : 0 }}
+          style={{ opacity: isNavCompact ? 1 : 0 }}
         >
           <GlassBevel radiusClass="rounded-full" gradient={palette.navBevel} />
           <div className="absolute inset-0 rounded-full overflow-hidden">
@@ -263,11 +308,92 @@ export default function Navbar({
           </div>
         </div>
 
+        <motion.button
+          type="button"
+          aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={isMenuOpen}
+          aria-controls="responsive-navigation-menu"
+          onClick={() => {
+            setWorkOpen(false);
+            setIsMenuOpen((open) => !open);
+          }}
+          whileHover={{ scale: 1.04, backgroundColor: palette.navBgScrolled }}
+          whileTap={{ scale: 0.92 }}
+          transition={{ type: "spring", stiffness: 520, damping: 28 }}
+          style={{
+            display: showHamburger ? "grid" : undefined,
+            color: palette.linkBase,
+            backgroundColor: isMenuOpen
+              ? palette.navBgScrolled
+              : isDark
+                ? "rgba(234, 227, 214, 0.07)"
+                : "rgba(23, 23, 21, 0.045)",
+            border: isDark
+              ? "1px solid rgba(234, 227, 214, 0.12)"
+              : "1px solid rgba(23, 23, 21, 0.08)",
+            boxShadow: isMenuOpen
+              ? palette.glassShadow
+              : "inset 0 1px 0 rgba(255,255,255,0.2)",
+          }}
+          className="nav-hamburger relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-full p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+        >
+          <span className="sr-only">
+            {isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+          </span>
+          <motion.span
+            animate={{
+              y: isMenuOpen ? 0 : -4,
+              rotate: isMenuOpen ? 45 : 0,
+            }}
+            transition={{ type: "spring", stiffness: 520, damping: 30 }}
+            style={{
+              left: "50%",
+              top: "50%",
+              marginLeft: -7.5,
+              marginTop: -0.75,
+            }}
+            className="absolute h-[1.5px] w-[15px] rounded-full bg-current"
+          />
+          <motion.span
+            animate={{
+              y: 0,
+              scaleX: isMenuOpen ? 0.3 : 0.65,
+              opacity: isMenuOpen ? 0 : 1,
+            }}
+            transition={{ duration: 0.16, ease: EASE_OUT }}
+            style={{
+              left: "50%",
+              top: "50%",
+              marginLeft: -7.5,
+              marginTop: -0.75,
+            }}
+            className="absolute h-[1.5px] w-[15px] rounded-full bg-current"
+          />
+          <motion.span
+            animate={{
+              y: isMenuOpen ? 0 : 4,
+              rotate: isMenuOpen ? -45 : 0,
+            }}
+            transition={{ type: "spring", stiffness: 520, damping: 30 }}
+            style={{
+              left: "50%",
+              top: "50%",
+              marginLeft: -7.5,
+              marginTop: -0.75,
+            }}
+            className="absolute h-[1.5px] w-[15px] rounded-full bg-current"
+          />
+        </motion.button>
+
         {/* Brand morph */}
         <motion.div
           animate={{ width: isCompact ? 48 : 165 }}
-          transition={{ ...activeSpring, delay: isScrolled ? 0 : 0.08 }}
-          className="relative z-10 flex items-center justify-start shrink-0 h-9"
+          transition={{ ...activeSpring, delay: isCompact ? 0 : 0.08 }}
+          className={`nav-brand-container relative z-10 flex items-center shrink-0 h-9 ${
+            showHamburger
+              ? "nav-brand-with-menu justify-center"
+              : "justify-start"
+          }`}
         >
           <a
             href="#home"
@@ -302,20 +428,20 @@ export default function Navbar({
                 }}
                 transition={{
                   ...activeSpring,
-                  delay: isScrolled ? 0 : 0.12,
+                  delay: isCompact ? 0 : 0.12,
                   opacity: {
-                    duration: isScrolled ? 0.25 : 0.55,
-                    delay: isScrolled ? 0 : 0.14,
+                    duration: isCompact ? 0.22 : 0.55,
+                    delay: isCompact ? 0 : 0.14,
                     ease: EASE_OUT,
                   },
                 }}
-                className="inline-block overflow-hidden"
+                className="nav-brand-expanded inline-block overflow-hidden"
               >
                 aumay
               </motion.span>
               <motion.span
                 animate={{ width: isScrolled ? 2 : 5 }}
-                transition={{ ...activeSpring, delay: isScrolled ? 0 : 0.1 }}
+                transition={{ ...activeSpring, delay: isCompact ? 0 : 0.1 }}
                 className="inline-block"
               />
               <motion.span
@@ -344,14 +470,14 @@ export default function Navbar({
                 }}
                 transition={{
                   ...activeSpring,
-                  delay: isScrolled ? 0 : 0.18,
+                  delay: isCompact ? 0 : 0.18,
                   opacity: {
-                    duration: isScrolled ? 0.25 : 0.55,
-                    delay: isScrolled ? 0 : 0.2,
+                    duration: isCompact ? 0.22 : 0.55,
+                    delay: isCompact ? 0 : 0.2,
                     ease: EASE_OUT,
                   },
                 }}
-                className="inline-block overflow-hidden"
+                className="nav-brand-expanded inline-block overflow-hidden"
               >
                 ggarwal
               </motion.span>
@@ -360,7 +486,11 @@ export default function Navbar({
         </motion.div>
 
         {/* Center links */}
-        <div className={`relative z-10 flex items-center justify-center gap-0.5 md:gap-1 text-[14px] md:text-[15px] font-normal shrink-0 ${isAskOpen ? "nav-links" : ""}`}>
+        <div
+          className={`nav-primary-links relative z-10 flex items-center justify-center gap-0.5 md:gap-1 text-[14px] md:text-[15px] font-normal shrink-0 ${
+            showHamburger ? "hidden" : ""
+          }`}
+        >
           {NAV_ITEMS.map((item) => {
             const isDropdown = "isDropdown" in item && item.isDropdown;
             const isActive =
@@ -495,11 +625,116 @@ export default function Navbar({
           })}
         </div>
 
+        <AnimatePresence>
+          {isMenuOpen && showHamburger && (
+            <motion.div
+              id="responsive-navigation-menu"
+              initial={{ opacity: 0, y: -8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -5, scale: 0.985 }}
+              transition={{ type: "spring", stiffness: 440, damping: 32, mass: 0.55 }}
+              style={{
+                backgroundColor: isDark
+                  ? "rgba(25, 26, 23, 0.96)"
+                  : "rgba(248, 246, 240, 0.97)",
+                borderColor: isDark
+                  ? "rgba(234, 227, 214, 0.16)"
+                  : "rgba(23, 23, 21, 0.12)",
+                color: palette.linkActive,
+                boxShadow: palette.glassShadow,
+                backdropFilter: "blur(18px) saturate(145%)",
+                WebkitBackdropFilter: "blur(18px) saturate(145%)",
+                transformOrigin: "top left",
+              }}
+              className="absolute left-0 right-0 top-full z-[80] mt-2.5 flex flex-col gap-1 rounded-[22px] border p-2.5"
+            >
+              {NAV_ITEMS.map((item) => {
+                if ("isDropdown" in item) {
+                  return (
+                    <div key={item.label}>
+                      <button
+                        type="button"
+                        aria-expanded={workOpen}
+                        onClick={() => setWorkOpen((open) => !open)}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-[14px] font-medium transition-colors ${
+                          isDark
+                            ? "hover:bg-[#EAE3D6]/[0.07]"
+                            : "hover:bg-[#171715]/[0.045]"
+                        }`}
+                      >
+                        Work
+                        <motion.span
+                          animate={{ rotate: workOpen ? 45 : 0 }}
+                          className="text-[12px] opacity-70"
+                        >
+                          ↘
+                        </motion.span>
+                      </button>
+                      <AnimatePresence initial={false}>
+                        {workOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            style={{
+                              borderColor: isDark
+                                ? "rgba(234, 227, 214, 0.16)"
+                                : "rgba(23, 23, 21, 0.12)",
+                            }}
+                            className="ml-3 overflow-hidden border-l pl-2"
+                          >
+                            {WORK_LINKS.map((link) => (
+                              <a
+                                key={link.label}
+                                href={link.href}
+                                onClick={() => {
+                                  setWorkOpen(false);
+                                  setIsMenuOpen(false);
+                                }}
+                                className={`block rounded-lg px-3 py-2.5 text-[13px] opacity-75 transition-colors hover:opacity-100 ${
+                                  isDark
+                                    ? "hover:bg-[#EAE3D6]/[0.07]"
+                                    : "hover:bg-[#171715]/[0.045]"
+                                }`}
+                              >
+                                {link.label}
+                              </a>
+                            ))}
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                }
+
+                return (
+                  <a
+                    key={item.label}
+                    href={item.href}
+                    onClick={() => setIsMenuOpen(false)}
+                    className={`rounded-xl px-3 py-3 text-[14px] font-medium opacity-75 transition-colors hover:opacity-100 ${
+                      isDark
+                        ? "hover:bg-[#EAE3D6]/[0.07]"
+                        : "hover:bg-[#171715]/[0.045]"
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Right wing */}
         <motion.div
-          animate={{ width: isScrolled ? 172 : 182 }}
+          animate={{
+            width: isAskOpen ? 44 : isPhoneViewport ? 148 : isScrolled ? 172 : 182,
+          }}
           transition={{ ...activeSpring, delay: isScrolled ? 0 : 0.08 }}
-          className="relative z-10 flex items-center justify-end gap-2 shrink-0"
+          className={`nav-right-wing relative z-10 flex items-center justify-end gap-2 shrink-0 ${
+            isAskOpen ? "nav-right-wing-open" : ""
+          }`}
         >
           <button
             type="button"
@@ -534,13 +769,14 @@ export default function Navbar({
             onClick={(event) => {
               event.preventDefault();
               setWorkOpen(false);
+              setIsMenuOpen(false);
               setIsAskOpen(true);
             }}
             style={{
               ...askButtonStyle,
               display: isAskOpen ? "none" : "inline-flex",
             }}
-            className={askButtonClassName}
+            className={`${askButtonClassName} nav-contact-mobile`}
           >
             {renderAskButtonContent()}
           </a>
@@ -560,7 +796,8 @@ export default function Navbar({
           exit={{ x: "100%" }}
           transition={{ type: "spring", stiffness: 280, damping: 32 }}
           style={{
-            width: "var(--ask-panel-width)",
+            width: isPhoneViewport ? "100vw" : "var(--ask-panel-width)",
+            top: isPhoneViewport ? "80px" : "0px",
             backgroundImage: isDark
               ? "linear-gradient(180deg, #22231F 0%, #1D1E1A 55%, #181916 100%)"
               : "linear-gradient(180deg, #FCF8F0 0%, #F8F3E9 55%, #F4EEE2 100%)",
