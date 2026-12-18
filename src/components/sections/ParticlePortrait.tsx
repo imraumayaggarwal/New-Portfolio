@@ -2,8 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import type { MouseEvent } from "react";
+import type { Theme } from "@/types/theme";
 
-function ParticlePortrait({ theme }: { theme: "light" | "dark" }) {
+function ParticlePortrait({ theme }: { theme: Theme }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mouseRef = useRef<[number, number]>([-2000, -2000]);
   const hoverRef = useRef(false);
