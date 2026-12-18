@@ -112,7 +112,7 @@ export default function Navbar({
           setWorkOpen(false);
         }}
         className={`pointer-events-auto relative flex items-center justify-between w-full h-[56px] rounded-full border transition-[backdrop-filter] duration-700 ${
-          isScrolled ? "backdrop-blur-xl" : "backdrop-blur-0"
+          isScrolled ? "backdrop-blur-sm" : "backdrop-blur-0"
         }`}
       >
         {/* ================= LEFT WING: BRAND MORPH ================= */}
