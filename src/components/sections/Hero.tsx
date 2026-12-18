@@ -137,10 +137,13 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
         <div className="hero-grid" />
       </motion.div>
 
-      <div className="shell relative z-10 h-full grid grid-cols-1 lg:grid-cols-[max-content_520px] items-center gap-6 lg:gap-x-[6vw] lg:gap-y-10 lg:justify-center py-14 lg:py-8">
+      <div className="hero-shell shell relative z-10 h-full grid grid-cols-1 lg:grid-cols-[max-content_520px] items-center gap-6 lg:gap-x-[6vw] lg:gap-y-10 lg:justify-center py-14 lg:py-8">
         {/* ================= LEFT ================= */}
         <div className="hero-copy flex flex-col justify-center pt-4 md:pt-8">
-          <motion.div style={{ y: titleY, scale: titleScale }}>
+          <motion.div
+            style={{ y: titleY, scale: titleScale }}
+            className="hero-title-group"
+          >
             {/* I AM a eyebrow */}
             <div className="overflow-hidden mb-2 md:mb-2.5">
               <motion.p
@@ -262,7 +265,7 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
         {/* ================= RIGHT ================= */}
         <motion.div
           style={{ y: mediaY, scale: mediaScale }}
-          className="relative flex flex-col items-center justify-center w-full h-full min-h-0 xl:w-[calc(100%+32px)] xl:shrink-0 xl:pl-8"
+          className="hero-media relative flex flex-col items-center justify-center w-full h-full min-h-0 xl:w-[calc(100%+32px)] xl:shrink-0 xl:pl-8"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
