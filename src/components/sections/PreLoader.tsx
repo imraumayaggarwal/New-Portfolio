@@ -40,11 +40,13 @@ export default function PreLoader({
             opacity: 0,
             transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
           }}
-          className={`fixed inset-0 z-[100] flex items-center justify-center select-none pointer-events-none ${
-            isDark
-              ? "bg-[var(--bg,#141413)] text-[var(--ink,#f2f2f0)]"
-              : "bg-[var(--bg,#f5f3ee)] text-[var(--ink,#1a1a18)]"
-          }`}
+          style={{
+            background: isDark
+              ? "radial-gradient(circle at 14% 8%, rgba(180,80,60,.12), transparent 34%), radial-gradient(circle at 82% 28%, rgba(60,130,75,.10), transparent 36%), radial-gradient(circle at 55% 85%, rgba(70,110,150,.09), transparent 40%), #10110F"
+              : "radial-gradient(circle at 14% 8%, rgba(240,150,110,.18), transparent 36%), radial-gradient(circle at 82% 28%, rgba(122,178,132,.16), transparent 38%), radial-gradient(circle at 55% 85%, rgba(155,196,232,.14), transparent 42%), #F3F0E8",
+            color: isDark ? "#eeece5" : "#171715",
+          }}
+          className="fixed inset-0 z-[100] flex items-center justify-center select-none pointer-events-none"
         >
           <span
             aria-label={TEXT}
@@ -73,10 +75,7 @@ export default function PreLoader({
                 }
                 transition={{
                   duration: phase === "in" ? 0.62 : 0.52,
-                  delay:
-                    phase === "in"
-                      ? i * 0.04
-                      : i * 0.028,
+                  delay: phase === "in" ? i * 0.04 : i * 0.028,
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 className="inline-block will-change-transform"
