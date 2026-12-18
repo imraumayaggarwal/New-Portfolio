@@ -1,141 +1,225 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useScroll } from "framer-motion";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AnimatePresence,
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useScroll,
+} from "framer-motion";
 import { buttery } from "@/data/portfolio";
 
-const easeOut = [0.16, 1, 0.3, 1] as const;
+type Theme = "light" | "dark";
 
-// Soft-close kitchen drawer spring: smooth start, zero bounce, long graceful settle
-const softCloseSpring = {
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
+const SOFT_CLOSE_SPRING = {
   type: "spring" as const,
   stiffness: 170,
   damping: 32,
   mass: 1.15,
 };
 
-// Slightly snappier spring when compacting down on scroll
-const compactSpring = {
+const COMPACT_SPRING = {
   type: "spring" as const,
   stiffness: 240,
   damping: 34,
   mass: 0.95,
 };
 
+const NAV_ITEMS = [
+  { label: "About", href: "#about" },
+  { label: "Work", isDropdown: true },
+  { label: "Play", href: "#play" },
+  { label: "Notes", href: "#notes" },
+] as const;
+
+const WORK_LINKS = [
+  { label: "Projects", href: "#projects" },
+  { label: "Experience", href: "#experience" },
+] as const;
+
+function GlassBevel({
+  radiusClass,
+  gradient,
+}: {
+  radiusClass: string;
+  gradient: string;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 p-[1px] ${radiusClass}`}
+      style={{
+        background: gradient,
+        WebkitMask:
+          "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
+        WebkitMaskComposite: "xor",
+        maskComposite: "exclude",
+      }}
+    />
+  );
+}
+
 export default function Navbar({
   theme,
   setTheme,
 }: {
-  theme: "light" | "dark";
-  setTheme: (v: "light" | "dark") => void;
+  theme: Theme;
+  setTheme: (v: Theme) => void;
 }) {
   const [workOpen, setWorkOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isLogoHovered, setIsLogoHovered] = useState(false);
   const [hoveredLink, setHoveredLink] = useState<string | null>(null);
+  const [isNavHovered, setIsNavHovered] = useState(false);
+
+  const navRef = useRef<HTMLElement | null>(null);
+  const mouseX = useMotionValue(50);
+  const mouseY = useMotionValue(50);
+
   const { scrollY } = useScroll();
 
   useEffect(() => {
-    const unsubscribe = scrollY.on("change", (latest) => {
-      setIsScrolled(latest > 50);
+    return scrollY.on("change", (latest) => {
+      const next = latest > 50;
+      setIsScrolled((prev) => (prev === next ? prev : next));
     });
-    return () => unsubscribe();
   }, [scrollY]);
 
+  useEffect(() => {
+    if (!workOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setWorkOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [workOpen]);
+
   const isDark = theme === "dark";
-  const activeSpring = isScrolled ? compactSpring : softCloseSpring;
+  const activeSpring = isScrolled ? COMPACT_SPRING : SOFT_CLOSE_SPRING;
 
-  const centerItems = [
-    { label: "About", href: "#about" },
-    { label: "Work", isDropdown: true },
-    { label: "Play", href: "#play" },
-    { label: "Notes", href: "#notes" },
-  ];
+  const palette = useMemo(() => {
+    const accent = isDark ? "#D9825E" : "#E2825D";
+    return {
+      isDark,
+      accent,
+      pillBg: isDark ? "#EAE3D6" : "#E2825D",
+      pillText: isDark ? "#121210" : "#FBF8F3",
+      linkBase: isDark ? "rgba(234, 227, 214, 0.66)" : "rgba(23, 23, 21, 0.62)",
+      linkActive: isDark ? "#EAE3D6" : "#171715",
+      navBgScrolled: isDark
+        ? "rgba(18, 18, 16, 0.56)"
+        : "rgba(243, 240, 232, 0.62)",
+      glassShadow: isDark
+        ? "0 14px 34px -12px rgba(0, 0, 0, 0.52), inset 0 1px 0 0 rgba(234, 227, 214, 0.11)"
+        : "0 12px 30px -12px rgba(23, 23, 21, 0.1), inset 0 1px 0 0 rgba(255, 252, 246, 0.55)",
+      navBevel: isDark
+        ? "linear-gradient(145deg, rgba(234,227,214,0.18) 0%, rgba(234,227,214,0.04) 45%, rgba(234,227,214,0.09) 100%)"
+        : "linear-gradient(145deg, rgba(255,252,246,0.65) 0%, rgba(226,223,215,0.22) 48%, rgba(23,23,21,0.07) 100%)",
+      dropdownBevel: isDark
+        ? "linear-gradient(145deg, rgba(234,227,214,0.16) 0%, rgba(234,227,214,0.03) 50%, rgba(234,227,214,0.08) 100%)"
+        : "linear-gradient(145deg, rgba(255,252,246,0.7) 0%, rgba(226,223,215,0.28) 50%, rgba(23,23,21,0.08) 100%)",
+      sheenColor: isDark
+        ? "rgba(234,227,214,0.06)"
+        : "rgba(255,252,246,0.24)",
+      activePillClass: isDark
+        ? "bg-[#EAE3D6]/[0.09] shadow-[inset_0_1px_0_rgba(234,227,214,0.1)]"
+        : "bg-[#171715]/[0.055] shadow-[inset_0_1px_0_rgba(255,252,246,0.6)]",
+      contactShadow: isDark
+        ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 14px -4px rgba(0,0,0,0.35)"
+        : "inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 14px -4px rgba(226,130,93,0.32)",
+    };
+  }, [isDark]);
 
-  // Light theme uses Builder's coral accent (#E2825D); dark theme keeps warm ivory (#EAE3D6)
-  const pillBg = isDark ? "#EAE3D6" : "#E2825D";
-  const pillText = isDark ? "#121210" : "#FBF8F3";
+  const sheenBackground = useMotionTemplate`radial-gradient(210px circle at ${mouseX}% ${mouseY}%, ${palette.sheenColor}, transparent 72%)`;
 
-  const linkBaseColor = isDark
-    ? "rgba(234, 227, 214, 0.65)"
-    : "rgba(23, 23, 21, 0.60)";
-  const linkActiveColor = isDark ? "#EAE3D6" : "#171715";
-  const accentColor = isDark ? "#D9825E" : "#E2825D";
-  const themeColorTransition = "color 0.45s cubic-bezier(0.16, 1, 0.3, 1)";
+  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const rect = navRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    mouseX.set(((e.clientX - rect.left) / rect.width) * 100);
+    mouseY.set(((e.clientY - rect.top) / rect.height) * 100);
+  };
+
+  const colorTransition = "color 0.45s cubic-bezier(0.16, 1, 0.3, 1)";
 
   return (
     <motion.header
       initial={{ y: -24, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.75, delay: 0.05, ease: easeOut }}
+      transition={{ duration: 0.75, delay: 0.05, ease: EASE_OUT }}
       className="fixed top-5 md:top-6 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none select-none"
     >
       <motion.nav
+        ref={navRef}
+        aria-label="Primary"
         animate={{
           maxWidth: isScrolled ? 650 : 920,
           paddingLeft: isScrolled ? 20 : 12,
           paddingRight: isScrolled ? 8 : 12,
-          backgroundColor: isScrolled
-            ? isDark
-              ? "rgba(18, 18, 16, 0.78)"
-              : "rgba(243, 240, 232, 0.82)"
-            : "rgba(0, 0, 0, 0)",
-          borderColor: isScrolled
-            ? isDark
-              ? "rgba(234, 227, 214, 0.12)"
-              : "rgba(226, 223, 215, 1)"
-            : "rgba(0, 0, 0, 0)",
-          boxShadow: isScrolled
-            ? isDark
-              ? "0 12px 40px -10px rgba(0,0,0,0.5)"
-              : "0 12px 36px -12px rgba(23,23,21,0.12)"
-            : "0 0px 0px 0px rgba(0,0,0,0)",
+          backgroundColor: isScrolled ? palette.navBgScrolled : "rgba(0,0,0,0)",
+          boxShadow: isScrolled ? palette.glassShadow : "0 0 0 0 rgba(0,0,0,0)",
         }}
         transition={{
           ...activeSpring,
           delay: isScrolled ? 0 : 0.06,
           backgroundColor: {
             duration: isScrolled ? 0.35 : 0.65,
-            ease: easeOut,
+            ease: EASE_OUT,
           },
-          borderColor: {
-            duration: isScrolled ? 0.35 : 0.6,
-            ease: easeOut,
-          },
-          boxShadow: {
-            duration: isScrolled ? 0.35 : 0.6,
-            ease: easeOut,
-          },
+          boxShadow: { duration: isScrolled ? 0.35 : 0.6, ease: EASE_OUT },
         }}
+        style={{
+          backdropFilter: isScrolled
+            ? "blur(18px) saturate(145%)"
+            : "blur(0px) saturate(100%)",
+          WebkitBackdropFilter: isScrolled
+            ? "blur(18px) saturate(145%)"
+            : "blur(0px) saturate(100%)",
+          willChange: "max-width, background-color",
+        }}
+        onMouseEnter={() => setIsNavHovered(true)}
+        onMouseMove={handleMouseMove}
         onMouseLeave={() => {
+          setIsNavHovered(false);
           setHoveredLink(null);
           setWorkOpen(false);
         }}
-        className={`pointer-events-auto relative flex items-center justify-between w-full h-[56px] rounded-full border transition-[backdrop-filter] duration-700 ${
-          isScrolled ? "backdrop-blur-sm" : "backdrop-blur-0"
-        }`}
+        className="pointer-events-auto relative flex items-center justify-between w-full h-[56px] rounded-full"
       >
-        {/* ================= LEFT WING: BRAND MORPH ================= */}
+        {/* Glass rim & cursor sheen */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-full transition-opacity duration-500"
+          style={{ opacity: isScrolled ? 1 : 0 }}
+        >
+          <GlassBevel radiusClass="rounded-full" gradient={palette.navBevel} />
+          <div className="absolute inset-0 rounded-full overflow-hidden">
+            <motion.div
+              className="absolute inset-0 transition-opacity duration-500"
+              style={{
+                opacity: isNavHovered ? 1 : 0,
+                background: sheenBackground,
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Brand morph */}
         <motion.div
           animate={{ width: isScrolled ? 48 : 165 }}
-          transition={{
-            ...activeSpring,
-            delay: isScrolled ? 0 : 0.08,
-          }}
-          className="relative flex items-center justify-start shrink-0 h-9"
+          transition={{ ...activeSpring, delay: isScrolled ? 0 : 0.08 }}
+          className="relative z-10 flex items-center justify-start shrink-0 h-9"
         >
           <a
             href="#home"
             onMouseEnter={() => setIsLogoHovered(true)}
             onMouseLeave={() => setIsLogoHovered(false)}
-            style={{
-              color: linkActiveColor,
-              transition: themeColorTransition,
-            }}
-            className="relative flex items-center cursor-pointer no-underline h-full"
+            style={{ color: palette.linkActive, transition: colorTransition }}
+            className="relative flex items-center no-underline h-full"
           >
-            <div className="flex items-center text-[15.5px] md:text-[16.5px] font-medium tracking-[-0.02em] whitespace-nowrap">
-              {/* R */}
+            <span className="flex items-center text-[15.5px] md:text-[16.5px] font-medium tracking-[-0.02em] whitespace-nowrap">
               <motion.span
                 animate={
                   isScrolled && isLogoHovered ? { y: [0, -3.5, 0] } : { y: 0 }
@@ -150,8 +234,6 @@ export default function Navbar({
               >
                 R
               </motion.span>
-
-              {/* aumay */}
               <motion.span
                 animate={{
                   maxWidth: isScrolled ? 0 : 62,
@@ -167,25 +249,18 @@ export default function Navbar({
                   opacity: {
                     duration: isScrolled ? 0.25 : 0.55,
                     delay: isScrolled ? 0 : 0.14,
-                    ease: easeOut,
+                    ease: EASE_OUT,
                   },
                 }}
                 className="inline-block overflow-hidden"
               >
                 aumay
               </motion.span>
-
-              {/* spacer */}
               <motion.span
                 animate={{ width: isScrolled ? 2 : 5 }}
-                transition={{
-                  ...activeSpring,
-                  delay: isScrolled ? 0 : 0.1,
-                }}
+                transition={{ ...activeSpring, delay: isScrolled ? 0 : 0.1 }}
                 className="inline-block"
               />
-
-              {/* A */}
               <motion.span
                 animate={
                   isScrolled && isLogoHovered ? { y: [0, -3.5, 0] } : { y: 0 }
@@ -201,8 +276,6 @@ export default function Navbar({
               >
                 A
               </motion.span>
-
-              {/* ggarwal */}
               <motion.span
                 animate={{
                   maxWidth: isScrolled ? 0 : 78,
@@ -218,29 +291,38 @@ export default function Navbar({
                   opacity: {
                     duration: isScrolled ? 0.25 : 0.55,
                     delay: isScrolled ? 0 : 0.2,
-                    ease: easeOut,
+                    ease: EASE_OUT,
                   },
                 }}
                 className="inline-block overflow-hidden"
               >
                 ggarwal
               </motion.span>
-            </div>
+            </span>
           </a>
         </motion.div>
 
-        {/* ================= CENTER: DEAD-CENTER GLIDING PILL LINKS ================= */}
-        <div className="flex items-center justify-center gap-0.5 md:gap-1 text-[14px] md:text-[15px] font-normal shrink-0">
-          {centerItems.map((item) => {
+        {/* Center links */}
+        <div className="relative z-10 flex items-center justify-center gap-0.5 md:gap-1 text-[14px] md:text-[15px] font-normal shrink-0">
+          {NAV_ITEMS.map((item) => {
+            const isDropdown = "isDropdown" in item && item.isDropdown;
             const isActive =
-              hoveredLink === item.label || (item.isDropdown && workOpen);
+              hoveredLink === item.label || (isDropdown && workOpen);
 
-            const sharedStyle = {
-              color: isActive ? linkActiveColor : linkBaseColor,
-              transition: themeColorTransition,
+            const linkStyle = {
+              color: isActive ? palette.linkActive : palette.linkBase,
+              transition: colorTransition,
             };
 
-            if (item.isDropdown) {
+            const hoverPill = isActive && (
+              <motion.span
+                layoutId="nav-hover-pill"
+                transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                className={`absolute inset-0 -z-10 rounded-full ${palette.activePillClass}`}
+              />
+            );
+
+            if ("isDropdown" in item) {
               return (
                 <div
                   key={item.label}
@@ -252,35 +334,22 @@ export default function Navbar({
                   onMouseLeave={() => setWorkOpen(false)}
                 >
                   <button
+                    type="button"
+                    aria-expanded={workOpen}
                     onClick={() => setWorkOpen((v) => !v)}
-                    style={sharedStyle}
-                    className="relative z-10 flex items-center gap-1.5 px-3 md:px-3.5 py-1.5 rounded-full cursor-pointer bg-transparent border-none font-inherit"
+                    style={linkStyle}
+                    className="relative z-10 flex items-center gap-1.5 px-3 md:px-3.5 py-1.5 rounded-full cursor-pointer bg-transparent border-none font-[inherit]"
                   >
                     <span>Work</span>
                     <motion.span
                       animate={{ rotate: workOpen ? 45 : 0 }}
-                      style={isDark ? { color: accentColor } : undefined}
-                      transition={{ duration: 0.25, ease: easeOut }}
+                      style={isDark ? { color: palette.accent } : undefined}
+                      transition={{ duration: 0.25, ease: EASE_OUT }}
                       className="text-[11px] opacity-75"
                     >
                       ↘
                     </motion.span>
-
-                    {isActive && (
-                      <motion.span
-                        layoutId="nav-hover-pill"
-                        transition={{
-                          type: "spring",
-                          stiffness: 420,
-                          damping: 32,
-                        }}
-                        className={`absolute inset-0 -z-10 rounded-full ${
-                          isDark
-                            ? "bg-[#EAE3D6]/[0.08]"
-                            : "bg-[var(--ink)]/[0.06]"
-                        }`}
-                      />
-                    )}
+                    {hoverPill}
                   </button>
 
                   <AnimatePresence>
@@ -290,31 +359,37 @@ export default function Navbar({
                           opacity: 0,
                           y: 8,
                           scale: 0.96,
-                          clipPath: "inset(0 0 100% 0 round 16px)",
+                          clipPath: "inset(0 0 100% 0 round 18px)",
                         }}
                         animate={{
                           opacity: 1,
                           y: 0,
                           scale: 1,
-                          clipPath: "inset(0 0 0% 0 round 16px)",
+                          clipPath: "inset(0 0 0% 0 round 18px)",
                         }}
                         exit={{
                           opacity: 0,
                           y: 6,
                           scale: 0.96,
-                          clipPath: "inset(0 0 100% 0 round 16px)",
+                          clipPath: "inset(0 0 100% 0 round 18px)",
                         }}
                         transition={{ duration: 0.26, ease: buttery }}
-                        className={`absolute top-full left-1/2 -translate-x-1/2 mt-3 min-w-[168px] p-1.5 rounded-2xl flex flex-col gap-0.5 border shadow-xl ${
+                        style={{
+                          backdropFilter: "blur(20px) saturate(150%)",
+                          WebkitBackdropFilter: "blur(20px) saturate(150%)",
+                          boxShadow: palette.glassShadow,
+                        }}
+                        className={`absolute top-full left-1/2 -translate-x-1/2 mt-3 min-w-[172px] p-1.5 rounded-[18px] flex flex-col gap-0.5 ${
                           isDark
-                            ? "bg-[#161614]/94 border-[#EAE3D6]/12 text-[#EAE3D6]"
-                            : "bg-[var(--bg,#f3f0e8)]/92 border-[var(--line,#e2dfd7)] text-[#171715]"
-                        } backdrop-blur-xl`}
+                            ? "bg-[#161614]/82 text-[#EAE3D6]"
+                            : "bg-[#f3f0e8]/84 text-[#171715]"
+                        }`}
                       >
-                        {[
-                          { label: "Projects", href: "#projects" },
-                          { label: "Experience", href: "#experience" },
-                        ].map((sub, i) => (
+                        <GlassBevel
+                          radiusClass="rounded-[18px]"
+                          gradient={palette.dropdownBevel}
+                        />
+                        {WORK_LINKS.map((sub, i) => (
                           <motion.a
                             key={sub.label}
                             href={sub.href}
@@ -323,12 +398,12 @@ export default function Navbar({
                             transition={{
                               duration: 0.22,
                               delay: i * 0.045,
-                              ease: easeOut,
+                              ease: EASE_OUT,
                             }}
                             onClick={() => setWorkOpen(false)}
-                            className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] transition-colors duration-200 ${
+                            className={`relative z-10 group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] transition-colors duration-200 ${
                               isDark
-                                ? "text-[#EAE3D6]/80 hover:text-[#EAE3D6] hover:bg-[#EAE3D6]/[0.07]"
+                                ? "text-[#EAE3D6]/80 hover:text-[#EAE3D6] hover:bg-[#EAE3D6]/[0.08]"
                                 : "text-[#171715]/80 hover:text-[#171715] hover:bg-[#171715]/[0.05]"
                             }`}
                           >
@@ -349,7 +424,7 @@ export default function Navbar({
               <a
                 key={item.label}
                 href={item.href}
-                style={sharedStyle}
+                style={linkStyle}
                 onMouseEnter={() => {
                   setHoveredLink(item.label);
                   setWorkOpen(false);
@@ -357,46 +432,27 @@ export default function Navbar({
                 className="relative z-10 px-3 md:px-3.5 py-1.5 rounded-full no-underline"
               >
                 <span>{item.label}</span>
-                {isActive && (
-                  <motion.span
-                    layoutId="nav-hover-pill"
-                    transition={{
-                      type: "spring",
-                      stiffness: 420,
-                      damping: 32,
-                    }}
-                    className={`absolute inset-0 -z-10 rounded-full ${
-                      isDark
-                        ? "bg-[#EAE3D6]/[0.08]"
-                        : "bg-[var(--ink)]/[0.06]"
-                    }`}
-                  />
-                )}
+                {hoverPill}
               </a>
             );
           })}
         </div>
 
-        {/* ================= RIGHT WING: THEME TOGGLE + CONCENTRIC CONTACT PILL ================= */}
+        {/* Right wing */}
         <motion.div
           animate={{ width: isScrolled ? 148 : 165 }}
-          transition={{
-            ...activeSpring,
-            delay: isScrolled ? 0 : 0.08,
-          }}
-          className="flex items-center justify-end gap-2 shrink-0"
+          transition={{ ...activeSpring, delay: isScrolled ? 0 : 0.08 }}
+          className="relative z-10 flex items-center justify-end gap-2 shrink-0"
         >
           <button
-            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+            type="button"
+            onClick={() => setTheme(isDark ? "light" : "dark")}
             aria-label="Toggle theme"
-            style={{
-              color: linkBaseColor,
-              transition: themeColorTransition,
-            }}
-            className={`flex items-center justify-center w-9 h-9 rounded-full cursor-pointer bg-transparent border-none p-0 ${
+            style={{ color: palette.linkBase, transition: colorTransition }}
+            className={`flex items-center justify-center w-9 h-9 rounded-full cursor-pointer bg-transparent border-none p-0 transition-colors duration-200 ${
               isDark
                 ? "hover:bg-[#EAE3D6]/[0.08] hover:text-[#EAE3D6]"
-                : "hover:bg-[var(--ink)]/[0.06]"
+                : "hover:bg-[#171715]/[0.055]"
             }`}
           >
             <AnimatePresence mode="wait" initial={false}>
@@ -408,7 +464,7 @@ export default function Navbar({
                 transition={{ duration: 0.2 }}
                 className="text-[15px]"
               >
-                {theme === "light" ? "☼" : "☾"}
+                {isDark ? "☾" : "☼"}
               </motion.span>
             </AnimatePresence>
           </button>
@@ -416,20 +472,21 @@ export default function Navbar({
           <a
             href="#contact"
             style={{
-              backgroundColor: pillBg,
-              color: pillText,
+              backgroundColor: palette.pillBg,
+              color: palette.pillText,
+              boxShadow: palette.contactShadow,
               transition:
                 "background-color 0.45s cubic-bezier(0.16, 1, 0.3, 1), color 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s ease",
             }}
             className="group inline-flex items-center justify-center gap-1.5 h-[40px] px-4 rounded-full text-[11px] font-mono tracking-[0.04em] uppercase font-medium no-underline hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap"
           >
-            <span style={{ color: pillText, transition: themeColorTransition }}>
+            <span style={{ color: palette.pillText, transition: colorTransition }}>
               Contact
             </span>
             <span
               style={{
-                color: isDark ? accentColor : pillText,
-                transition: themeColorTransition,
+                color: isDark ? palette.accent : palette.pillText,
+                transition: colorTransition,
               }}
               className="text-[12px] leading-none transition-transform duration-200 group-hover:translate-x-0.5"
             >

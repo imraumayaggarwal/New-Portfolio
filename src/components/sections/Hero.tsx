@@ -261,8 +261,31 @@ function ParticlePortrait({ theme }: { theme: "light" | "dark" }) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-    let raf = 0;
+    let raf: number | null = null;
     let isDisposed = false;
+    let renderFrame: FrameRequestCallback | null = null;
+    let isVisible = typeof IntersectionObserver === "undefined";
+
+    const scheduleRender = () => {
+      if (!isDisposed && isVisible && raf === null && renderFrame) {
+        raf = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(([entry]) => {
+            isVisible = entry.isIntersecting;
+            if (isVisible) {
+              scheduleRender();
+            } else {
+              if (raf !== null) cancelAnimationFrame(raf);
+              raf = null;
+            }
+          });
+
+    observer?.observe(canvas);
 
     const buffers: WebGLBuffer[] = [];
 
@@ -471,7 +494,9 @@ function ParticlePortrait({ theme }: { theme: "light" | "dark" }) {
       const revealDuration = 1400;
 
       const render = (now: number) => {
+        raf = null;
         if (isDisposed) return;
+        if (!isVisible) return;
 
         const elapsed = (now - revealStart) * 0.001;
         const t = Math.min(1, (now - revealStart) / revealDuration);
@@ -506,16 +531,18 @@ function ParticlePortrait({ theme }: { theme: "light" | "dark" }) {
 
         gl.drawArrays(gl.POINTS, 0, count);
 
-        raf = requestAnimationFrame(render);
+        scheduleRender();
       };
 
-      raf = requestAnimationFrame(render);
+      renderFrame = render;
+      scheduleRender();
     };
 
     return () => {
       isDisposed = true;
 
-      cancelAnimationFrame(raf);
+      if (raf !== null) cancelAnimationFrame(raf);
+      observer?.disconnect();
       buffers.forEach((b) => gl.deleteBuffer(b));
 
       gl.deleteShader(vs);
@@ -611,7 +638,6 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
       className: "social-icon social-icon-linkedin",
       icon: <FaLinkedinIn aria-hidden="true" />,
       external: true,
-      darkLogoColor: "!text-[#60A5FA] hover:!text-[#93C5FD]",
     },
     {
       href: "https://github.com/imraumayaggarwal",
@@ -619,7 +645,6 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
       className: "social-icon social-icon-github",
       icon: <FaGithub aria-hidden="true" />,
       external: true,
-      darkLogoColor: "!text-[#F5F2EB] hover:!text-white",
     },
     {
       href: "mailto:raumay.aggarwal@gmail.com",
@@ -627,7 +652,6 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
       className: "social-icon social-icon-email",
       icon: <MdEmail aria-hidden="true" />,
       external: false,
-      darkLogoColor: "!text-[#FCA5A5] hover:!text-[#FECACA]",
     },
   ];
 
@@ -699,7 +723,7 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
               isDark ? "text-[#D8D0C2]" : "text-[var(--muted)]"
             }`}
           >
-            I build at the intersection of{" "}
+            working at the intersection of{" "}
             <LiveUnderline
               color={isDark ? "#D9825E" : "#E2825D"}
               delay={0.5}
@@ -717,7 +741,7 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
             >
               product
             </LiveUnderline>
-            , and{" "}
+            , &{" "}
             <LiveUnderline
               color={isDark ? "#78A4CE" : "#6C9BC8"}
               delay={0.74}
@@ -729,7 +753,7 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
             .
           </motion.p>
 
-          {/* Social Icons — lighter app colors in dark mode, untouched in light mode */}
+          {/* Social links retain brand colors; GitHub switches to warm ivory in dark mode */}
           <div className="social-row flex gap-4 mt-5">
             {socials.map((item, i) => (
               <motion.a
@@ -746,10 +770,27 @@ export default function Hero({ theme }: { theme: "light" | "dark" }) {
                   delay: 0.5 + i * 0.08,
                   ease: easeOut,
                 }}
-                className={`${item.className} transition-colors duration-200 ${
-                  isDark ? item.darkLogoColor : ""
-                }`}
+                className={item.className}
               >
+                <svg
+                  aria-hidden="true"
+                  className="social-icon-ring"
+                  viewBox="0 0 38 38"
+                >
+                  <circle
+                    cx="19"
+                    cy="19"
+                    r="18.25"
+                    pathLength="100"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeDasharray="100"
+                    strokeDashoffset="100"
+                    strokeLinecap="round"
+                    transform="rotate(-90 19 19)"
+                  />
+                </svg>
                 {item.icon}
               </motion.a>
             ))}
