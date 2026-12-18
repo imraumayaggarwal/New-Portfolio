@@ -70,12 +70,15 @@ export default function Navbar({
   setTheme: (v: Theme) => void;
 }) {
   const [workOpen, setWorkOpen] = useState(false);
+  const [isAskOpen, setIsAskOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isLogoHovered, setIsLogoHovered] = useState(false);
   const [hoveredLink, setHoveredLink] = useState<string | null>(null);
   const [isNavHovered, setIsNavHovered] = useState(false);
 
   const navRef = useRef<HTMLElement | null>(null);
+  const askButtonRef = useRef<HTMLAnchorElement | null>(null);
+  const askPanelRef = useRef<HTMLElement | null>(null);
   const mouseX = useMotionValue(50);
   const mouseY = useMotionValue(50);
 
@@ -97,7 +100,26 @@ export default function Navbar({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [workOpen]);
 
+  useEffect(() => {
+    if (!isAskOpen) return;
+
+    const askButton = askButtonRef.current;
+    document.documentElement.classList.add("ask-panel-open");
+    askPanelRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsAskOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.documentElement.classList.remove("ask-panel-open");
+      askButton?.focus();
+    };
+  }, [isAskOpen]);
+
   const isDark = theme === "dark";
+  const isCompact = isScrolled || isAskOpen;
   const activeSpring = isScrolled ? COMPACT_SPRING : SOFT_CLOSE_SPRING;
 
   const palette = useMemo(() => {
@@ -105,8 +127,9 @@ export default function Navbar({
     return {
       isDark,
       accent,
-      pillBg: isDark ? "#EAE3D6" : "#E2825D",
-      pillText: isDark ? "#121210" : "#FBF8F3",
+      pillBg: isDark ? "#0000001d" : "#000000b2",
+      pillText: isDark ? "#F3F0E8" : "#F3F0E8",
+      pillSparkle: isDark ? "#E2825D" : "#E2825D",
       linkBase: isDark ? "rgba(234, 227, 214, 0.66)" : "rgba(23, 23, 21, 0.62)",
       linkActive: isDark ? "#EAE3D6" : "#171715",
       navBgScrolled: isDark
@@ -128,8 +151,8 @@ export default function Navbar({
         ? "bg-[#EAE3D6]/[0.09] shadow-[inset_0_1px_0_rgba(234,227,214,0.1)]"
         : "bg-[#171715]/[0.055] shadow-[inset_0_1px_0_rgba(255,252,246,0.6)]",
       contactShadow: isDark
-        ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 14px -4px rgba(0,0,0,0.35)"
-        : "inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 14px -4px rgba(226,130,93,0.32)",
+        ? "inset 0 1px 0 rgba(243,240,232,0.08), 0 6px 16px -8px rgba(0,0,0,0.42)"
+        : "inset 0 1px 0 rgba(255,255,255,0.12), 0 4px 14px -4px rgba(23,23,21,0.28)",
     };
   }, [isDark]);
 
@@ -143,12 +166,46 @@ export default function Navbar({
   };
 
   const colorTransition = "color 0.45s cubic-bezier(0.16, 1, 0.3, 1)";
+  const askButtonStyle = {
+    backgroundColor: palette.pillBg,
+    color: palette.pillText,
+    border: isDark
+      ? "1px solid rgba(243,240,232,0.18)"
+      : "1px solid rgba(255,255,255,0.1)",
+    boxShadow: palette.contactShadow,
+    transition:
+      "background-color 0.45s cubic-bezier(0.16, 1, 0.3, 1), color 0.45s cubic-bezier(0.16, 1, 0.3, 1), filter 0.2s ease",
+  };
+  const renderAskButtonContent = () => (
+    <>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        className="ask-raumay-sparkle h-[17px] w-[17px] shrink-0"
+      >
+        <path
+          d="M8 1 9.55 6.45 15 8 9.55 9.55 8 15 6.45 9.55 1 8 6.45 6.45Z"
+          fill={palette.pillSparkle}
+        />
+      </svg>
+      <span style={{ color: palette.pillText, transition: colorTransition }}>
+        Ask Raumay
+      </span>
+    </>
+  );
+  const askButtonClassName =
+    "ask-raumay inline-flex items-center justify-center gap-2 h-[40px] px-3 rounded-full text-[12px] font-semibold tracking-[-0.02em] no-underline hover:brightness-[0.96] whitespace-nowrap";
 
   return (
+    <>
     <motion.header
       initial={{ y: -24, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.75, delay: 0.05, ease: EASE_OUT }}
+      style={{
+        right: isAskOpen ? "var(--ask-panel-width)" : "0px",
+        transition: "right 0.42s cubic-bezier(0.16, 1, 0.3, 1)",
+      }}
       className="fixed top-5 md:top-6 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none select-none"
     >
       <motion.nav
@@ -208,7 +265,7 @@ export default function Navbar({
 
         {/* Brand morph */}
         <motion.div
-          animate={{ width: isScrolled ? 48 : 165 }}
+          animate={{ width: isCompact ? 48 : 165 }}
           transition={{ ...activeSpring, delay: isScrolled ? 0 : 0.08 }}
           className="relative z-10 flex items-center justify-start shrink-0 h-9"
         >
@@ -236,10 +293,10 @@ export default function Navbar({
               </motion.span>
               <motion.span
                 animate={{
-                  maxWidth: isScrolled ? 0 : 62,
-                  opacity: isScrolled ? 0 : 1,
-                  x: isScrolled ? -6 : 0,
-                  clipPath: isScrolled
+                  maxWidth: isCompact ? 0 : 62,
+                  opacity: isCompact ? 0 : 1,
+                  x: isCompact ? -6 : 0,
+                  clipPath: isCompact
                     ? "inset(0 100% 0 0)"
                     : "inset(0 0% 0 0)",
                 }}
@@ -278,10 +335,10 @@ export default function Navbar({
               </motion.span>
               <motion.span
                 animate={{
-                  maxWidth: isScrolled ? 0 : 78,
-                  opacity: isScrolled ? 0 : 1,
-                  x: isScrolled ? -6 : 0,
-                  clipPath: isScrolled
+                  maxWidth: isCompact ? 0 : 78,
+                  opacity: isCompact ? 0 : 1,
+                  x: isCompact ? -6 : 0,
+                  clipPath: isCompact
                     ? "inset(0 100% 0 0)"
                     : "inset(0 0% 0 0)",
                 }}
@@ -303,7 +360,7 @@ export default function Navbar({
         </motion.div>
 
         {/* Center links */}
-        <div className="relative z-10 flex items-center justify-center gap-0.5 md:gap-1 text-[14px] md:text-[15px] font-normal shrink-0">
+        <div className={`relative z-10 flex items-center justify-center gap-0.5 md:gap-1 text-[14px] md:text-[15px] font-normal shrink-0 ${isAskOpen ? "nav-links" : ""}`}>
           {NAV_ITEMS.map((item) => {
             const isDropdown = "isDropdown" in item && item.isDropdown;
             const isActive =
@@ -440,7 +497,7 @@ export default function Navbar({
 
         {/* Right wing */}
         <motion.div
-          animate={{ width: isScrolled ? 148 : 165 }}
+          animate={{ width: isScrolled ? 172 : 182 }}
           transition={{ ...activeSpring, delay: isScrolled ? 0 : 0.08 }}
           className="relative z-10 flex items-center justify-end gap-2 shrink-0"
         >
@@ -470,31 +527,81 @@ export default function Navbar({
           </button>
 
           <a
+            ref={askButtonRef}
             href="#contact"
-            style={{
-              backgroundColor: palette.pillBg,
-              color: palette.pillText,
-              boxShadow: palette.contactShadow,
-              transition:
-                "background-color 0.45s cubic-bezier(0.16, 1, 0.3, 1), color 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s ease",
+            aria-expanded={isAskOpen}
+            aria-controls="ask-raumay-panel"
+            onClick={(event) => {
+              event.preventDefault();
+              setWorkOpen(false);
+              setIsAskOpen(true);
             }}
-            className="group inline-flex items-center justify-center gap-1.5 h-[40px] px-4 rounded-full text-[11px] font-mono tracking-[0.04em] uppercase font-medium no-underline hover:scale-[1.03] active:scale-[0.97] whitespace-nowrap"
+            style={{
+              ...askButtonStyle,
+              display: isAskOpen ? "none" : "inline-flex",
+            }}
+            className={askButtonClassName}
           >
-            <span style={{ color: palette.pillText, transition: colorTransition }}>
-              Contact
-            </span>
-            <span
-              style={{
-                color: isDark ? palette.accent : palette.pillText,
-                transition: colorTransition,
-              }}
-              className="text-[12px] leading-none transition-transform duration-200 group-hover:translate-x-0.5"
-            >
-              →
-            </span>
+            {renderAskButtonContent()}
           </a>
         </motion.div>
       </motion.nav>
     </motion.header>
+    <AnimatePresence>
+      {isAskOpen && (
+        <motion.aside
+          ref={askPanelRef}
+          id="ask-raumay-panel"
+          role="dialog"
+          aria-label="Ask Raumay"
+          tabIndex={-1}
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          exit={{ x: "100%" }}
+          transition={{ type: "spring", stiffness: 280, damping: 32 }}
+          style={{
+            width: "var(--ask-panel-width)",
+            backgroundImage: isDark
+              ? "linear-gradient(180deg, #22231F 0%, #1D1E1A 55%, #181916 100%)"
+              : "linear-gradient(180deg, #FCF8F0 0%, #F8F3E9 55%, #F4EEE2 100%)",
+            color: isDark ? "#F3F0E8" : "#171715",
+            borderColor: isDark
+              ? "rgba(234, 227, 214, 0.22)"
+              : "rgba(23, 23, 21, 0.24)",
+          }}
+          className="ask-panel-surface fixed inset-y-0 right-0 z-[70] flex flex-col border-l"
+        >
+          <div
+            aria-hidden="true"
+            className={`ask-panel-dots ${isDark ? "ask-panel-dots-dark" : "ask-panel-dots-light"}`}
+          />
+          <div className="ask-panel-content flex h-[64px] shrink-0 items-center justify-between px-6">
+            <div style={askButtonStyle} className={askButtonClassName}>
+              {renderAskButtonContent()}
+            </div>
+            <button
+              type="button"
+              aria-label="Close Ask Raumay panel"
+              onClick={() => setIsAskOpen(false)}
+              className="grid h-10 w-10 place-items-center rounded-full border-0 bg-transparent text-[28px] leading-none opacity-65 transition-opacity hover:opacity-100"
+            >
+              ×
+            </button>
+          </div>
+          <div className="ask-panel-content flex flex-1 flex-col items-center justify-center gap-6">
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="h-14 w-14">
+              <path
+                d="M8 1 9.55 6.45 15 8 9.55 9.55 8 15 6.45 9.55 1 8 6.45 6.45Z"
+                fill={palette.pillSparkle}
+              />
+            </svg>
+            <p className="m-0 text-[clamp(28px,3vw,40px)] font-medium tracking-[-0.04em]">
+              Coming Soon
+            </p>
+          </div>
+        </motion.aside>
+      )}
+    </AnimatePresence>
+    </>
   );
 }
