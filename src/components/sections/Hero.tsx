@@ -5,8 +5,10 @@ import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion
 import ParticlePortrait from "./ParticlePortrait";
 import { FaGithub, FaLinkedinIn } from "react-icons/fa";
 import { MdEmail } from "react-icons/md";
+import type { Theme } from "@/types/theme";
+import { ease } from "@/lib/motion";
 
-const easeOut = [0.16, 1, 0.3, 1] as const;
+const easeOut = ease;
 
 function LiveUnderline({
   children,
@@ -62,7 +64,7 @@ function LiveUnderline({
   );
 }
 
-export default function Hero({ theme }: { theme: "light" | "dark" }) {
+export default function Hero({ theme }: { theme: Theme }) {
   const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll();
 
