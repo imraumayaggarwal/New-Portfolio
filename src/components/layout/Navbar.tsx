@@ -8,9 +8,8 @@ import {
   useMotionValue,
   useScroll,
 } from "framer-motion";
-import { buttery } from "@/data/portfolio";
-
-type Theme = "light" | "dark";
+import { buttery } from "@/lib/motion";
+import type { Theme } from "@/types/theme";
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
@@ -409,7 +408,7 @@ export default function Navbar({
                 }
                 transition={{
                   duration: 0.55,
-                  ease: [0.22, 1, 0.36, 1],
+                  ease: buttery,
                   repeat: isScrolled && isLogoHovered ? Infinity : 0,
                   repeatDelay: 0.18,
                 }}
@@ -451,7 +450,7 @@ export default function Navbar({
                 transition={{
                   duration: 0.55,
                   delay: isScrolled && isLogoHovered ? 0.09 : 0,
-                  ease: [0.22, 1, 0.36, 1],
+                  ease: buttery,
                   repeat: isScrolled && isLogoHovered ? Infinity : 0,
                   repeatDelay: 0.18,
                 }}
